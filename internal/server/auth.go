@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -17,6 +18,16 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 )
+
+// hashDummy se compara cuando el usuario no existe para que el tiempo de
+// respuesta no revele si la cuenta existe (enumeración por temporización).
+var hashDummy = func() []byte {
+	h, err := bcrypt.GenerateFromPassword([]byte("akena-watch-timing-dummy"), bcrypt.DefaultCost)
+	if err != nil {
+		return nil
+	}
+	return h
+}()
 
 const (
 	sessionCookie = "akena_session"
@@ -76,6 +87,15 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 func isHTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
+	}
+	// Solo un proxy local puede informar del esquema original: desde otra
+	// dirección la cabecera la controla el cliente.
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		return false
 	}
 	if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
 		return strings.EqualFold(strings.TrimSpace(strings.Split(proto, ",")[0]), "https")
@@ -275,7 +295,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	u, err := s.st.GetUserByUsername(usuario)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.Password)) != nil {
+	valida := false
+	if err == nil {
+		valida = bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.Password)) == nil
+	} else {
+		// Misma operación y coste que con un usuario real: el tiempo de
+		// respuesta no debe distinguir una cuenta existente de una inventada.
+		_ = bcrypt.CompareHashAndPassword(hashDummy, []byte(in.Password))
+	}
+	if !valida {
 		bloqueo := s.limite.fallo(usuario, ip)
 		if bloqueo > 0 {
 			log.Printf("acceso fallido desde %s: usuario %q (bloqueado %s)", ip, usuario, bloqueo)

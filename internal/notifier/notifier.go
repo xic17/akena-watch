@@ -4,12 +4,16 @@ package notifier
 
 import (
 	"bytes"
+	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/smtp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -456,13 +460,52 @@ func sendSMTP(cfgJSON, text string) error {
 		"Content-Type: text/plain; charset=UTF-8\r\n\r\n" +
 		text
 
-	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
-	var auth smtp.Auth
-	if cfg.User != "" {
-		auth = smtp.PlainAuth("", cfg.User, cfg.Pass, cfg.Host)
-	}
-	if err := smtp.SendMail(addr, auth, cfg.From, []string{cfg.To}, []byte(msg)); err != nil {
+	// La conexión pasa por netguard igual que los webhooks y Telegram: en modo
+	// estricto un relay interno no es un destino permitido y no debe colarse.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	conn, err := netguard.Dialer(15*time.Second).DialContext(ctx, "tcp", addr)
+	if err != nil {
 		return err
 	}
-	return nil
+	defer conn.Close()
+	// La conversación SMTP completa queda acotada por el mismo plazo.
+	if dl, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(dl)
+	}
+
+	c, err := smtp.NewClient(conn, cfg.Host)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: cfg.Host}); err != nil {
+			return err
+		}
+	}
+	if cfg.User != "" {
+		if err := c.Auth(smtp.PlainAuth("", cfg.User, cfg.Pass, cfg.Host)); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(cfg.From); err != nil {
+		return err
+	}
+	if err := c.Rcpt(cfg.To); err != nil {
+		return err
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write([]byte(msg)); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
 }

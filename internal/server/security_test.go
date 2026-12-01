@@ -59,6 +59,9 @@ func TestCabecerasDeSeguridad(t *testing.T) {
 	if hsts := res.Header.Get("Strict-Transport-Security"); !strings.Contains(hsts, "max-age=31536000") {
 		t.Errorf("Strict-Transport-Security = %q", hsts)
 	}
+	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("Cache-Control = %q, esperado no-store en la API", cc)
+	}
 
 	csp := res.Header.Get("Content-Security-Policy")
 	for _, directiva := range []string{
@@ -90,5 +93,9 @@ func TestCabecerasDeSeguridadEnEstaticos(t *testing.T) {
 	}
 	if res.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("/static/ se sirve sin X-Content-Type-Options")
+	}
+	// Los estáticos llevan ?v= para invalidar: deben poder cachearse.
+	if res.Header.Get("Cache-Control") == "no-store" {
+		t.Fatal("/static/ no debería servirse con Cache-Control: no-store")
 	}
 }

@@ -1,6 +1,9 @@
 package server
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // cabecerasDeSeguridad aplica la política de seguridad del navegador a todas las
 // respuestas (páginas, API, estáticos y errores).
@@ -25,6 +28,11 @@ func (s *Server) cabecerasDeSeguridad(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("X-Permitted-Cross-Domain-Policies", "none")
+		// Páginas y API pueden llevar datos de sesión o del usuario: no se
+		// cachean. Los estáticos sí (llevan ?v= para invalidar).
+		if !strings.HasPrefix(r.URL.Path, "/static/") {
+			h.Set("Cache-Control", "no-store")
+		}
 		// Solo surte efecto bajo HTTPS; en HTTP el navegador la ignora. Se emite
 		// siempre porque el binario también vive detrás de un proxy TLS.
 		h.Set("Strict-Transport-Security", "max-age=31536000")

@@ -5,6 +5,32 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.4.1] — 2026-12-01
+
+### Seguridad
+
+- **El ping ICMP respeta la política de red**: la IP se revalida en cada
+  paquete con `netguard.Permitido`. Antes bastaba con que la comprobación
+  inicial viera una IP pública: un DNS de TTL bajo (o un nombre con registros
+  públicos e internos) podía desviar los pings a loopback, rangos privados o
+  los metadatos del cloud.
+- **El correo SMTP también pasa por `netguard`**: la conexión usa el dialer de
+  la política de red, como los webhooks y Telegram. En modo estricto un relay
+  interno ya no es un bypass silencioso.
+- **Login sin enumeración por tiempo**: con un usuario inexistente se compara
+  igualmente contra un hash bcrypt dummy, así que el coste es el mismo que con
+  una cuenta real.
+
+### Corregido
+
+- `Cache-Control: no-store` en páginas y API; los estáticos siguen cacheables.
+- `X-Forwarded-Proto` solo se acepta desde un proxy local (afecta al flag
+  `Secure` de la cookie).
+- El JSON público de la página de estado ya no expone el error técnico del
+  monitor, que podía revelar IP o hostnames internos; muestra «sin conexión».
+- Compartir un monitor con un cuerpo JSON inválido devuelve 400 en lugar de
+  ignorar el error.
+
 ## [1.4.0] — 2026-12-01
 
 ### Añadido
@@ -351,6 +377,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.4.1]: https://github.com/xic17/akena-watch/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/xic17/akena-watch/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/xic17/akena-watch/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/xic17/akena-watch/compare/v1.3.1...v1.3.2

@@ -95,6 +95,14 @@ func icmpPing(ctx context.Context, host string, seq int) Result {
 		return Result{Seq: seq, OK: false, Error: "resolución DNS: " + err.Error()}
 	}
 
+	// La resolución se repite en cada paquete: hay que revalidar aquí la IP
+	// concreta. Si no, un DNS con TTL bajo (o un nombre con registros públicos
+	// e internos) esquivaría la comprobación inicial pasando por una IP pública
+	// y luego enviando los pings a una interna.
+	if !netguard.Permitido(ip.IP) {
+		return Result{Seq: seq, OK: false, Fatal: true, Error: netguard.ErrBloqueado.Error()}
+	}
+
 	id := os.Getpid() & 0xffff
 	msg := icmp.Message{
 		Type: ipv4.ICMPTypeEcho, Code: 0,

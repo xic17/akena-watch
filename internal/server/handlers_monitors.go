@@ -748,7 +748,10 @@ func (s *Server) handleSetShare(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		CanEdit bool `json:"can_edit"`
 	}
-	_ = readJSON(w, r, &in)
+	if err := readJSON(w, r, &in); err != nil {
+		writeErr(w, http.StatusBadRequest, "solicitud inválida")
+		return
+	}
 	if err := s.st.SetShare(mid, uid, in.CanEdit); err != nil {
 		writeErr(w, http.StatusInternalServerError, "no se pudo compartir")
 		return

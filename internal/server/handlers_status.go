@@ -85,7 +85,11 @@ func (s *Server) handleStatusPage(w http.ResponseWriter, r *http.Request) {
 			if hb, err := s.st.LatestHeartbeat(m.ID); err == nil && hb != nil {
 				item["status"] = hb.Status
 				item["latency_ms"] = hb.LatencyMS
-				item["error"] = hb.Error
+				if hb.Status == store.StatusDown {
+					// Endpoint público: el error técnico puede revelar IP o
+					// hostnames internos del destino, así que no se publica.
+					item["error"] = "sin conexión"
+				}
 				item["last_checked"] = hb.CheckedAt.Format("2006-01-02T15:04:05Z07:00")
 				item["slow"] = m.LatencyThresholdMS > 0 && hb.Status == store.StatusUp &&
 					hb.LatencyMS >= m.LatencyThresholdMS

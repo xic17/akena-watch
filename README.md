@@ -786,6 +786,8 @@ Resumen de los endpoints principales (JSON; autenticación por cookie de sesión
   misma máquina (el nginx de CloudPanel) se tiene en cuenta la IP real que este
   informa en `X-Real-IP` o `X-Forwarded-For`, y solo desde loopback. Los intentos
   fallidos quedan en el log con usuario e IP, nunca con la contraseña probada.
+  El login compara siempre contra bcrypt, también con usuarios inexistentes, así
+  que el tiempo de respuesta no revela si la cuenta existe.
 - **CSRF**: las peticiones de estado con `Origin` de otro host se rechazan.
 - **Cabeceras de seguridad** en todas las respuestas (páginas, API, estáticos y
   errores): CSP estricta (`default-src 'self'`, `script-src 'self'` sin
@@ -800,7 +802,8 @@ Resumen de los endpoints principales (JSON; autenticación por cookie de sesión
   monitores, herramientas y canales. Con `AKENA_SOLO_PUBLICO=1` —o en modo demo—
   tampoco se permite loopback, rangos privados ni CGNAT. La comprobación se hace
   al conectar, con la IP ya resuelta, así que una redirección o un DNS cambiante
-  tampoco se cuelan.
+  tampoco se cuelan. El ping ICMP revalida la IP de cada paquete y el correo
+  SMTP usa el mismo dialer.
 - Validación estricta de entradas en el servidor (longitudes, tipos, rangos).
 - No se puede eliminar ni degradar al **último administrador**.
 - En CloudPanel se recomienda `AKENA_BIND=127.0.0.1` (el nginx del panel
