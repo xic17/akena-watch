@@ -5,6 +5,24 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.4.0] — 2026-12-01
+
+### Añadido
+
+- **Cabeceras de seguridad** en todas las respuestas, también en la API, los
+  estáticos y los errores: CSP estricta (`default-src 'self'`, `script-src
+  'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'` y
+  `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` y
+  `Strict-Transport-Security`.
+
+### Cambiado
+
+- **La interfaz ya no usa manejadores en línea**: los botones generados por el
+  frontend declaran su acción en `data-accion` y una única escucha delegada la
+  despacha. Así `script-src` se queda en `'self'` sin `'unsafe-inline'`.
+
 ## [1.3.3] — 2026-12-01
 
 ### Corregido
@@ -333,6 +351,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.4.0]: https://github.com/xic17/akena-watch/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/xic17/akena-watch/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/xic17/akena-watch/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/xic17/akena-watch/compare/v1.3.0...v1.3.1

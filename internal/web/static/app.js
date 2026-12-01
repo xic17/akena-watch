@@ -71,7 +71,7 @@ function openModal(html, size) {
   if (size === true || size === "wide") cls += " wide";
   else if (typeof size === "string" && size) cls += " " + size;
   root.innerHTML =
-    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+    '<div class="modal-backdrop" data-accion="closeModalFondo">' +
     '<div class="' + cls + '">' + html + "</div></div>";
   const first = $("#modal-root input, #modal-root select, #modal-root button");
   if (first) first.focus();
@@ -80,6 +80,25 @@ function closeModal() {
   const root = $("#modal-root");
   if (root) root.innerHTML = "";
 }
+
+// La CSP prohíbe los atributos onclick=, así que los botones generados
+// declaran la acción en data-accion (con data-id / data-uid opcionales) y aquí
+// se despacha. El elemento que recibió el clic se pasa como último argumento,
+// que es lo que necesitan testMonitor y compañía para su estado de carga.
+document.addEventListener("click", (event) => {
+  const el = event.target.closest("[data-accion]");
+  if (!el) return;
+  if (el.dataset.accion === "closeModalFondo") {
+    // Solo cierra al pulsar el fondo, no dentro del diálogo.
+    if (event.target === el) closeModal();
+    return;
+  }
+  const fn = window[el.dataset.accion];
+  if (typeof fn !== "function") return;
+  const id = el.dataset.id === undefined ? undefined : Number(el.dataset.id);
+  const uid = el.dataset.uid === undefined ? undefined : Number(el.dataset.uid);
+  fn(id, uid === undefined ? el : uid, el);
+});
 
 // --- autenticación (setup / login) ---
 function bindAuthForm(formId, endpoint, redirect) {
@@ -143,7 +162,7 @@ if (profileBtn) {
           </label>
           <p class="field-note">Con tu ID en el perfil, los monitores con "Avisarme por Telegram" te notifican directamente.</p>
           <div class="modal-actions">
-            <button class="btn ghost" type="button" onclick="closeModal()">Cerrar</button>
+            <button class="btn ghost" type="button" data-accion="closeModal">Cerrar</button>
             <button class="btn primary" type="submit">Guardar</button>
           </div>
         </form>`);
@@ -344,12 +363,12 @@ if (document.getElementById("monitor-list")) {
         <div class="monitor-stat">uptime 24 h<br><b>${m.uptime_24h !== undefined ? m.uptime_24h + "%" : "—"}</b></div>
         <div class="monitor-stat" data-cell="last">último check<br><span class="muted small">${fmtTime(lh && lh.checked_at)}</span></div>
         <div class="monitor-actions">
-          ${canEditClient(m) ? `<button class="btn tiny ghost icon-btn" type="button" title="${m.active ? "Pausar" : "Reanudar"}" onclick="togglePause(${m.id})">${m.active ? PAUSE_ICON : PLAY_ICON}</button>` : ""}
-          <button class="btn tiny ghost" type="button" onclick="openMonitorDetails(${m.id})">Detalles</button>
-          <button class="btn tiny ghost" type="button" onclick="testMonitor(${m.id}, this)">Probar</button>
-          ${canEditClient(m) ? `<button class="btn tiny ghost" type="button" onclick="openMonitorModal(${m.id})">Editar</button>` : ""}
-          ${canEditClient(m) ? `<button class="btn tiny ghost" type="button" title="Duplicar monitor" onclick="duplicateMonitor(${m.id})">Duplicar</button>` : ""}
-          ${m.owner_id === ME_ID || ME_IS_ADMIN ? `<button class="btn tiny danger" type="button" onclick="deleteMonitor(${m.id})">Borrar</button>` : ""}
+          ${canEditClient(m) ? `<button class="btn tiny ghost icon-btn" type="button" title="${m.active ? "Pausar" : "Reanudar"}" data-accion="togglePause" data-id="${m.id}">${m.active ? PAUSE_ICON : PLAY_ICON}</button>` : ""}
+          <button class="btn tiny ghost" type="button" data-accion="openMonitorDetails" data-id="${m.id}">Detalles</button>
+          <button class="btn tiny ghost" type="button" data-accion="testMonitor" data-id="${m.id}">Probar</button>
+          ${canEditClient(m) ? `<button class="btn tiny ghost" type="button" data-accion="openMonitorModal" data-id="${m.id}">Editar</button>` : ""}
+          ${canEditClient(m) ? `<button class="btn tiny ghost" type="button" title="Duplicar monitor" data-accion="duplicateMonitor" data-id="${m.id}">Duplicar</button>` : ""}
+          ${m.owner_id === ME_ID || ME_IS_ADMIN ? `<button class="btn tiny danger" type="button" data-accion="deleteMonitor" data-id="${m.id}">Borrar</button>` : ""}
         </div>
       </div>`;
     }).join("");
@@ -440,7 +459,7 @@ if (document.getElementById("monitor-list")) {
       <div id="md-events"><p class="muted small">Cargando eventos…</p></div>
       ${domainInfo ? `<p class="field-note">${domainInfo}</p>` : ""}
       <div class="modal-actions">
-        <button class="btn ghost" type="button" onclick="closeModal()">Cerrar</button>
+        <button class="btn ghost" type="button" data-accion="closeModal">Cerrar</button>
       </div>`, true);
 
     const loadChart = async (hours, btn) => {
@@ -618,7 +637,7 @@ if (document.getElementById("monitor-list")) {
     const shareList = shares.map((sh) =>
       `<div class="share-row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0">
         <span>${esc(sh.username)} <span class="badge">${sh.can_edit ? "edición" : "lectura"}</span></span>
-        <button class="btn tiny danger" type="button" onclick="removeShare(${f.id}, ${sh.user_id})">Quitar</button>
+        <button class="btn tiny danger" type="button" data-accion="removeShare" data-id="${f.id}" data-uid="${sh.user_id}">Quitar</button>
       </div>`).join("");
 
     const userOpts = USERS.filter((u) => u.id !== ME_ID).map((u) =>
@@ -758,11 +777,11 @@ if (document.getElementById("monitor-list")) {
               <option value="false">lectura</option>
               <option value="true">edición</option>
             </select>
-            <button class="btn tiny" type="button" onclick="addShare(${f.id})">Compartir</button>
+            <button class="btn tiny" type="button" data-accion="addShare" data-id="${f.id}">Compartir</button>
           </div>` : ""}
 
         <div class="modal-actions">
-          <button class="btn ghost" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn ghost" type="button" data-accion="closeModal">Cancelar</button>
           <button class="btn primary" type="submit">${isEdit ? "Guardar cambios" : "Crear monitor"}</button>
         </div>
       </form>`;
@@ -898,9 +917,9 @@ if (document.getElementById("monitor-list")) {
           ${n.active ? "" : '<span class="badge">inactivo</span>'}
         </div>
         <div style="display:flex;gap:6px">
-          <button class="btn tiny ghost" type="button" onclick="testNotif(${n.id})">Probar</button>
-          <button class="btn tiny ghost" type="button" onclick="openNotifForm(${n.id})">Editar</button>
-          <button class="btn tiny danger" type="button" onclick="deleteNotif(${n.id})">Borrar</button>
+          <button class="btn tiny ghost" type="button" data-accion="testNotif" data-id="${n.id}">Probar</button>
+          <button class="btn tiny ghost" type="button" data-accion="openNotifForm" data-id="${n.id}">Editar</button>
+          <button class="btn tiny danger" type="button" data-accion="deleteNotif" data-id="${n.id}">Borrar</button>
         </div>
       </div>`).join("") || '<p class="muted">Sin canales de alerta todavía.</p>';
 
@@ -909,8 +928,8 @@ if (document.getElementById("monitor-list")) {
       <p class="modal-sub muted">Webhook, Telegram y email SMTP. Luego asócialos a cada monitor.</p>
       <div style="max-height:260px;overflow-y:auto">${rows}</div>
       <div class="modal-actions">
-        <button class="btn ghost" type="button" onclick="closeModal()">Cerrar</button>
-        <button class="btn primary" type="button" onclick="openNotifForm()">+ Nuevo canal</button>
+        <button class="btn ghost" type="button" data-accion="closeModal">Cerrar</button>
+        <button class="btn primary" type="button" data-accion="openNotifForm">+ Nuevo canal</button>
       </div>`);
   }
 
@@ -934,7 +953,7 @@ if (document.getElementById("monitor-list")) {
         <div id="n-fields">${notifConfigFields(n ? n.type : "webhook", cfg)}</div>
         <label class="check-row"><input type="checkbox" name="active" ${!n || n.active ? "checked" : ""}> Canal activo</label>
         <div class="modal-actions">
-          <button class="btn ghost" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn ghost" type="button" data-accion="closeModal">Cancelar</button>
           <button class="btn primary" type="submit">${isEdit ? "Guardar" : "Crear canal"}</button>
         </div>
       </form>`);
@@ -1013,7 +1032,7 @@ if (document.getElementById("monitor-list")) {
         </label>
         <p class="field-note">Dirección pública: <a href="${esc(sp.url || "")}" target="_blank">${esc(sp.url || "")}</a> (${sp.public_count} monitor(es) publicado(s))</p>
         <div class="modal-actions">
-          <button class="btn ghost" type="button" onclick="closeModal()">Cerrar</button>
+          <button class="btn ghost" type="button" data-accion="closeModal">Cerrar</button>
           <button class="btn primary" type="submit">Guardar</button>
         </div>
       </form>`);
@@ -1079,8 +1098,8 @@ if (document.getElementById("user-list")) {
               <td>${u.monitors}</td>
               <td class="muted">${esc(u.created_at)}</td>
               <td style="text-align:right">
-                <button class="btn tiny ghost" type="button" onclick="editUser(${u.id})">Editar</button>
-                <button class="btn tiny danger" type="button" onclick="deleteUser(${u.id})">Borrar</button>
+                <button class="btn tiny ghost" type="button" data-accion="editUser" data-id="${u.id}">Editar</button>
+                <button class="btn tiny danger" type="button" data-accion="deleteUser" data-id="${u.id}">Borrar</button>
               </td>
             </tr>`).join("")}
         </tbody>
@@ -1143,7 +1162,7 @@ if (document.getElementById("user-list")) {
         </label>
         ${accessSectionHTML(u)}
         <div class="modal-actions">
-          <button class="btn ghost" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn ghost" type="button" data-accion="closeModal">Cancelar</button>
           <button class="btn primary" type="submit">Guardar</button>
         </div>
       </form>`);
@@ -1209,7 +1228,7 @@ if (document.getElementById("user-list")) {
         </label>
         ${accessSectionHTML({ role: "collaborator", groups: [], access: [] })}
         <div class="modal-actions">
-          <button class="btn ghost" type="button" onclick="closeModal()">Cancelar</button>
+          <button class="btn ghost" type="button" data-accion="closeModal">Cancelar</button>
           <button class="btn primary" type="submit">Crear usuario</button>
         </div>
       </form>`);

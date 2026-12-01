@@ -787,6 +787,14 @@ Resumen de los endpoints principales (JSON; autenticación por cookie de sesión
   informa en `X-Real-IP` o `X-Forwarded-For`, y solo desde loopback. Los intentos
   fallidos quedan en el log con usuario e IP, nunca con la contraseña probada.
 - **CSRF**: las peticiones de estado con `Origin` de otro host se rechazan.
+- **Cabeceras de seguridad** en todas las respuestas (páginas, API, estáticos y
+  errores): CSP estricta (`default-src 'self'`, `script-src 'self'` sin
+  `'unsafe-inline'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`
+  y `frame-ancestors 'none'`; `style-src` mantiene `'unsafe-inline'` por los
+  atributos `style` de la interfaz), además de `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy` y
+  `Strict-Transport-Security` (surte efecto al servir por HTTPS).
 - **Política de red**: las direcciones link-local (incluidos los metadatos del
   cloud, `169.254.169.254`), no especificadas y multicast se rechazan siempre, en
   monitores, herramientas y canales. Con `AKENA_SOLO_PUBLICO=1` —o en modo demo—

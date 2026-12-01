@@ -114,7 +114,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))))
 
-	return s.csrf(s.logRequests(mux))
+	return s.cabecerasDeSeguridad(s.csrf(s.logRequests(mux)))
 }
 
 // --- Middlewares ---
