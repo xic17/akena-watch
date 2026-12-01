@@ -5,6 +5,14 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.3.3] — 2026-12-01
+
+### Corregido
+
+- **Versión duplicada en el pie de página**: el pie añadía una «v» a una versión
+  que ya la incluye (`git describe`), así que se veía «vv1.3.2». Ahora se muestra
+  tal cual.
+
 ## [1.3.2] — 2026-12-01
 
 ### Corregido
@@ -325,6 +333,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.3.3]: https://github.com/xic17/akena-watch/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/xic17/akena-watch/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/xic17/akena-watch/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/xic17/akena-watch/compare/v1.2.1...v1.3.0
