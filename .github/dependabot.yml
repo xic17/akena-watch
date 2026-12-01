@@ -37,3 +37,12 @@ updates:
       npm:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # Herramientas del worker legacy: sus majors (workers-types 4→5 y
+    # typescript 5→7) se revisaron y se descartaron en #4, #5 y #8; además no
+    # forman parte del binario publicado. Se omiten para no repetir el aviso.
+    # Si algún día se retoma el worker, se suben a mano.
+    ignore:
+      - dependency-name: "@cloudflare/workers-types"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
