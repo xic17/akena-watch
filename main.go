@@ -83,8 +83,6 @@ func main() {
 		notify.Silenciar(true)
 	}
 	sched := monitor.NewScheduler(st, hub, notify)
-	sched.Start()
-	defer sched.Stop()
 
 	srv := server.New(st, hub, notify, version)
 
@@ -100,6 +98,12 @@ func main() {
 		}
 		defer pararDemo()
 	}
+
+	// El planificador arranca después de sembrar la demo: así no lee la base de
+	// datos mientras se está reiniciando, ni corre checks de monitores que van a
+	// desaparecer en el acto.
+	sched.Start()
+	defer sched.Stop()
 
 	httpSrv := &http.Server{
 		Addr:              bind + ":" + port,

@@ -5,6 +5,19 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.3.2] — 2026-12-01
+
+### Corregido
+
+- **Arranque con monitores sin historial**: al iniciar, el planificador leía el
+  último heartbeat de cada monitor y desreferenciaba el resultado aunque no
+  hubiera ninguno, lo que abortaba el proceso. En modo demo —que recrea los
+  datos al arrancar— era fácil de reproducir. Ahora un monitor sin historial
+  empieza sencillamente sin estado previo.
+- **Orden de arranque en modo demo**: el planificador se inicia después de
+  sembrar los datos de la demo, así no lee la base de datos en mitad del
+  reinicio ni ejecuta checks de monitores que se están borrando.
+
 ## [1.3.1] — 2026-12-01
 
 ### Dependencias
@@ -312,6 +325,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.3.2]: https://github.com/xic17/akena-watch/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/xic17/akena-watch/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/xic17/akena-watch/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/xic17/akena-watch/compare/v1.2.0...v1.2.1

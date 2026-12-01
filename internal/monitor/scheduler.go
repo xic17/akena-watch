@@ -118,6 +118,10 @@ func (s *Scheduler) loadInitialState() {
 		if err != nil {
 			continue
 		}
+		if hb == nil {
+			// Monitor recién creado: todavía no hay historial que recordar.
+			continue
+		}
 		st := &monState{lastRun: hb.CheckedAt, status: hb.Status}
 		if hb.Status == store.StatusDown {
 			st.consecutiveFailures = 1
