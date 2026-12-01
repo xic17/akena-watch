@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -169,12 +170,18 @@ func parseID(r *http.Request, key string) (int64, error) {
 
 func round2(x float64) float64 { return math.Round(x*100) / 100 }
 
-// monitorPayload arma el objeto JSON completo de un monitor para la UI.
-func (s *Server) monitorPayload(m store.MonitorWithOwner) (map[string]any, error) {
+// monitorPayload arma la representación JSON de un monitor. Si el usuario no
+// puede editarlo, se omiten los secretos: el cuerpo de la petición (tokens,
+// claves) y las credenciales embebidas en la URL.
+func (s *Server) monitorPayload(m store.MonitorWithOwner, puedeEditar bool) (map[string]any, error) {
+	urlMonitor := m.URL
+	if !puedeEditar {
+		urlMonitor = redactarURL(urlMonitor)
+	}
 	p := map[string]any{
 		"id": m.ID, "owner_id": m.OwnerID, "owner": m.OwnerName, "name": m.Name,
-		"group": m.Group, "type": m.Type, "url": m.URL, "method": m.Method,
-		"expected_status": m.ExpectedStatus, "keyword": m.Keyword, "body": m.Body,
+		"group": m.Group, "type": m.Type, "url": urlMonitor, "method": m.Method,
+		"expected_status": m.ExpectedStatus, "keyword": m.Keyword,
 		"invert_keyword": m.InvertKeyword,
 		"timeout_s":      m.TimeoutS, "interval_s": m.IntervalS,
 		"active": m.Active, "public": m.Public, "notify": m.Notify, "notify_owner": m.NotifyOwner,
@@ -188,6 +195,9 @@ func (s *Server) monitorPayload(m store.MonitorWithOwner) (map[string]any, error
 		"maint_start":          m.MaintStart,
 		"maint_end":            m.MaintEnd,
 		"maint":                m.InMaintenance(time.Now()),
+	}
+	if puedeEditar {
+		p["body"] = m.Body
 	}
 
 	now := time.Now()
@@ -279,32 +289,43 @@ func (s *Server) handleListMonitors(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(mons))
 	for _, m := range mons {
-		if p, err := s.monitorPayload(m); err == nil {
-			p["access"] = s.monitorAccess(u, m)
+		acceso, puedeEditar := s.monitorAccess(u, m)
+		if p, err := s.monitorPayload(m, puedeEditar); err == nil {
+			p["access"] = acceso
 			out = append(out, p)
 		}
 	}
 	writeOK(w, map[string]any{"monitors": out})
 }
 
+// redactarURL oculta las credenciales embebidas (https://usuario:clave@host).
+func redactarURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	u.User = nil
+	return u.String()
+}
+
 // monitorAccess indica cómo ve el usuario el monitor: "owner", "shared",
-// "group" (por su acceso a grupos) o "admin".
-func (s *Server) monitorAccess(u *store.User, m store.MonitorWithOwner) string {
+// "group" (por su acceso a grupos) o "admin" — y si puede editarlo.
+func (s *Server) monitorAccess(u *store.User, m store.MonitorWithOwner) (string, bool) {
 	if u.IsAdmin() {
-		return "admin"
+		return "admin", true
 	}
 	if m.OwnerID == u.ID {
-		return "owner"
+		return "owner", true
 	}
 	shares, err := s.st.ListShares(m.ID)
 	if err == nil {
 		for _, sh := range shares {
 			if sh.UserID == u.ID {
-				return "shared"
+				return "shared", sh.CanEdit
 			}
 		}
 	}
-	return "group"
+	return "group", false
 }
 
 func (s *Server) handleCreateMonitor(w http.ResponseWriter, r *http.Request) {
@@ -329,7 +350,7 @@ func (s *Server) handleCreateMonitor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "no se pudieron asociar los canales")
 		return
 	}
-	p, _ := s.monitorPayload(store.MonitorWithOwner{Monitor: created, OwnerName: u.Username})
+	p, _ := s.monitorPayload(store.MonitorWithOwner{Monitor: created, OwnerName: u.Username}, true)
 	writeOK(w, map[string]any{"monitor": p})
 }
 
@@ -345,6 +366,11 @@ func (s *Server) handleGetMonitor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "monitor no encontrado")
 		return
 	}
+	puedeEditar, err := s.st.CanEditMonitor(u.ID, id, u.IsAdmin())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "error interno")
+		return
+	}
 	m, err := s.st.GetMonitor(id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "monitor no encontrado")
@@ -355,7 +381,7 @@ func (s *Server) handleGetMonitor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "error interno")
 		return
 	}
-	p, _ := s.monitorPayload(mo)
+	p, _ := s.monitorPayload(mo, puedeEditar)
 	writeOK(w, map[string]any{"monitor": p})
 }
 
@@ -415,7 +441,7 @@ func (s *Server) handleUpdateMonitor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "error interno")
 		return
 	}
-	p, _ := s.monitorPayload(mo)
+	p, _ := s.monitorPayload(mo, true)
 	writeOK(w, map[string]any{"monitor": p})
 }
 
@@ -454,7 +480,7 @@ func (s *Server) handleSetMonitorActive(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusInternalServerError, "error interno")
 		return
 	}
-	p, _ := s.monitorPayload(mo)
+	p, _ := s.monitorPayload(mo, true)
 	writeOK(w, map[string]any{"monitor": p})
 }
 
@@ -501,7 +527,7 @@ func (s *Server) handleDuplicateMonitor(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	p, _ := s.monitorPayload(store.MonitorWithOwner{Monitor: created, OwnerName: u.Username})
+	p, _ := s.monitorPayload(store.MonitorWithOwner{Monitor: created, OwnerName: u.Username}, true)
 	writeOK(w, map[string]any{"monitor": p})
 }
 

@@ -31,6 +31,16 @@ var portServices = map[int]string{
 // handlePortScan comprueba qué puertos TCP de un host aceptan conexión.
 // Escaneo por conexión (no SYN): sin privilegios, seguro para la red ajena.
 func (s *Server) handlePortScan(w http.ResponseWriter, r *http.Request) {
+	// Tope de escaneos simultáneos: cada uno abre cientos de conexiones.
+	select {
+	case s.escaneos <- struct{}{}:
+		defer func() { <-s.escaneos }()
+	default:
+		w.Header().Set("Retry-After", "5")
+		writeErr(w, http.StatusTooManyRequests, "ya hay escaneos en curso; inténtalo en unos segundos")
+		return
+	}
+
 	var in struct {
 		Host       string `json:"host"`
 		Ports      []int  `json:"ports"`

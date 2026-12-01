@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -10,21 +11,26 @@ import (
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	CheckOrigin:     func(*http.Request) bool { return true },
+	// Solo se acepta el origen del propio host: una página de terceros no
+	// puede abrir el WebSocket con las cookies del usuario. Los clientes que
+	// no son navegadores (sin cabecera Origin) siguen permitidos.
+	CheckOrigin: func(r *http.Request) bool {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return true
+		}
+		u, err := url.Parse(origin)
+		return err == nil && u.Host == r.Host
+	},
 }
 
-// handleWS sirve el canal de tiempo real. La autenticación viaja en la
-// cookie (misma origen) o, como respaldo, en el parámetro ?token=.
+// handleWS sirve el canal de tiempo real. La autenticación viaja solo en la
+// cookie de sesión: un token en la URL acabaría en logs de proxy e historiales.
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	u, err := s.currentUser(r)
 	if err != nil {
-		if tok := r.URL.Query().Get("token"); tok != "" {
-			u, err = s.st.UserForSession(tok)
-		}
-		if err != nil {
-			writeErr(w, http.StatusUnauthorized, "sesión inválida")
-			return
-		}
+		writeErr(w, http.StatusUnauthorized, "sesión inválida")
+		return
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)

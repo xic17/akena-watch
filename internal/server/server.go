@@ -2,9 +2,11 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"html/template"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"time"
@@ -23,6 +25,12 @@ type Server struct {
 	pages   map[string]*template.Template
 	limite  *loginLimiter
 	demoMin int // 0 = instancia normal; > 0 = demo que se reinicia
+
+	// Límites de las herramientas de red (por usuario) y tope de escaneos
+	// simultáneos: son las peticiones más caras en CPU y red saliente.
+	limiteHerramientas *limiteHerramientas
+	limiteEscaneo      *limiteHerramientas
+	escaneos           chan struct{}
 }
 
 // New construye el servidor. Cada página vive en un clon del template
@@ -39,7 +47,10 @@ func New(st *store.Store, hub *Hub, notify *notifier.Manager, version string) *S
 	}
 	return &Server{
 		st: st, hub: hub, notify: notify, version: version, pages: pages,
-		limite: newLoginLimiter(loginLimitFromEnv()),
+		limite:             newLoginLimiter(loginLimitFromEnv()),
+		limiteHerramientas: nuevoLimiteHerramientas(20, 30), // 30 peticiones/minuto
+		limiteEscaneo:      nuevoLimiteHerramientas(3, 3),   // 3 escaneos/minuto
+		escaneos:           make(chan struct{}, 2),
 	}
 }
 
@@ -101,12 +112,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/users/{id}/access", s.authJSON(s.adminJSON(s.handleSetUserAccess)))
 	mux.HandleFunc("GET /api/statuspage", s.authJSON(s.handleGetStatusPage))
 	mux.HandleFunc("PUT /api/statuspage", s.authJSON(s.handleUpdateStatusPage))
-	mux.HandleFunc("GET /api/whois", s.authJSON(s.handleWhois))
-	mux.HandleFunc("GET /api/dns", s.authJSON(s.handleDNSLookup))
-	mux.HandleFunc("POST /api/httpcheck", s.authJSON(s.handleHTTPCheck))
-	mux.HandleFunc("POST /api/tlscheck", s.authJSON(s.handleTLSCheck))
-	mux.HandleFunc("POST /api/portscan", s.authJSON(s.handlePortScan))
-	mux.HandleFunc("GET /api/domain", s.authJSON(s.handleDomainCheck))
+	mux.HandleFunc("GET /api/whois", s.authJSON(s.limitarHerramienta(s.limiteHerramientas, s.handleWhois)))
+	mux.HandleFunc("GET /api/dns", s.authJSON(s.limitarHerramienta(s.limiteHerramientas, s.handleDNSLookup)))
+	mux.HandleFunc("POST /api/httpcheck", s.authJSON(s.limitarHerramienta(s.limiteHerramientas, s.handleHTTPCheck)))
+	mux.HandleFunc("POST /api/tlscheck", s.authJSON(s.limitarHerramienta(s.limiteHerramientas, s.handleTLSCheck)))
+	mux.HandleFunc("POST /api/portscan", s.authJSON(s.limitarHerramienta(s.limiteEscaneo, s.handlePortScan)))
+	mux.HandleFunc("GET /api/domain", s.authJSON(s.limitarHerramienta(s.limiteHerramientas, s.handleDomainCheck)))
 
 	staticFS, err := fs.Sub(web.FS, "static")
 	if err != nil {
@@ -151,6 +162,12 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 // --- helpers JSON ---
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
+	// Exigir JSON evita el CSRF por formularios: un <form> no puede enviar este
+	// Content-Type, así que un cuerpo JSON con text/plain se rechaza aquí.
+	medio, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || medio != "application/json" {
+		return errors.New("se esperaba Content-Type: application/json")
+	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	return dec.Decode(v)

@@ -21,11 +21,6 @@ import (
 func (s *Server) handlePingWS(w http.ResponseWriter, r *http.Request) {
 	u, err := s.currentUser(r)
 	if err != nil {
-		if tok := r.URL.Query().Get("token"); tok != "" {
-			u, err = s.st.UserForSession(tok)
-		}
-	}
-	if err != nil {
 		writeErr(w, http.StatusUnauthorized, "sesión inválida")
 		return
 	}

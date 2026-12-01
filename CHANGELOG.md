@@ -5,6 +5,28 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.5.0] — 2026-12-01
+
+### Seguridad
+
+- **WebSocket solo desde el mismo origen**: `CheckOrigin` compara el `Origin`
+  con el host de la petición y se elimina el respaldo `?token=`, que dejaba la
+  sesión en la URL (logs de proxy e historiales). La autenticación va solo por
+  cookie.
+- **CSRF reforzado**: las rutas que leen JSON exigen `Content-Type:
+  application/json`; un formulario HTML no puede enviarlo, así que el cuerpo
+  JSON con `text/plain` deja de ser una vía.
+- **Secretos fuera del alcance de los viewers**: quien no puede editar un
+  monitor ya no recibe el cuerpo de la petición ni las credenciales embebidas en
+  la URL (solo los editores).
+- **Límite en las herramientas de red**: 30 peticiones/minuto por usuario y,
+  para el escaneo de puertos, 3/minuto con un máximo de 2 simultáneos.
+
+### Corregido
+
+- Imagen Docker: `tigrisfs` fijado a la versión 1.2.4 con checksum SHA256 por
+  arquitectura, y la etapa de compilación usa Go 1.26 (la misma que `go.mod`).
+
 ## [1.4.1] — 2026-12-01
 
 ### Seguridad
@@ -377,6 +399,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.5.0]: https://github.com/xic17/akena-watch/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/xic17/akena-watch/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/xic17/akena-watch/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/xic17/akena-watch/compare/v1.3.2...v1.3.3
