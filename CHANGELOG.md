@@ -5,6 +5,15 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.3.1] — 2026-12-01
+
+### Dependencias
+
+- `golang.org/x/net` 0.62 → 0.63, la única que entra en el binario: es la que
+  resuelve el dominio público de los monitores.
+- Worker de Cloudflare (no forma parte del binario publicado): `wrangler`
+  4.166 → 4.169.
+
 ## [1.3.0] — 2026-11-26
 
 ### Añadido
@@ -303,6 +312,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.3.1]: https://github.com/xic17/akena-watch/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/xic17/akena-watch/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/xic17/akena-watch/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/xic17/akena-watch/compare/v1.1.1...v1.2.0
