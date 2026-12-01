@@ -153,6 +153,13 @@ section + section { border-top: 1px solid var(--border); }
   letter-spacing: 0.2px;
 }
 .gh-stat:hover .n { color: var(--amber-strong); }
+.gh-updated {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
 
 @media (max-width: 560px) {
   .gh-stats { gap: 8px; }

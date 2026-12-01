@@ -10,3 +10,4 @@ Makefile.local
 .wrangler/
 node_modules/
 .DS_Store
+web/assets/stats.json

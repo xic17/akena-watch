@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
     paths: ["web/**"]
+  # Regenera las cifras del hero (estrellas, forks, observando) aunque el código
+  # no cambie. Cada 30 minutos: suficiente para un contador y muy por debajo del
+  # límite de compilaciones de Pages.
+  schedule:
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +28,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Cifras del repositorio (para el hero)
+        run: |
+          set -o pipefail
+          if curl -fsSL \
+               -H "Authorization: Bearer ${{ github.token }}" \
+               -H "Accept: application/vnd.github+json" \
+               "https://api.github.com/repos/${{ github.repository }}" \
+             | jq --arg ahora "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+                 '{stars: .stargazers_count, forks: .forks_count, watchers: .subscribers_count, updated_at: $ahora}' \
+             > web/assets/stats.json; then
+            echo "stats.json generado: $(cat web/assets/stats.json)"
+          else
+            echo "no se pudieron obtener las cifras; se usan las del HTML"
+            rm -f web/assets/stats.json
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
