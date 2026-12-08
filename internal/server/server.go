@@ -31,6 +31,7 @@ type Server struct {
 	limiteHerramientas *limiteHerramientas
 	limiteEscaneo      *limiteHerramientas
 	escaneos           chan struct{}
+	whoisEnCurso       chan struct{}
 }
 
 // New construye el servidor. Cada página vive en un clon del template
@@ -51,6 +52,7 @@ func New(st *store.Store, hub *Hub, notify *notifier.Manager, version string) *S
 		limiteHerramientas: nuevoLimiteHerramientas(20, 30), // 30 peticiones/minuto
 		limiteEscaneo:      nuevoLimiteHerramientas(3, 3),   // 3 escaneos/minuto
 		escaneos:           make(chan struct{}, 2),
+		whoisEnCurso:       make(chan struct{}, 4),
 	}
 }
 

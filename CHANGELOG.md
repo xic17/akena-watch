@@ -5,6 +5,21 @@ Todos los cambios notables de **Akena Watch — Siempre en Guardia**.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es/1.1.0/) y el
 proyecto usa versionado [SemVer](https://semver.org/lang/es/).
 
+## [1.5.1] — 2026-12-08
+
+### Dependencias
+
+- `modernc.org/sqlite` 1.63 → 1.64, el motor SQLite embebido del binario.
+
+### Corregido
+
+- **Limitador de login**: con el mapa de intentos lleno se desaloja la entrada
+  no bloqueada más antigua en lugar de dejar de registrar claves nuevas; inundar
+  con usuarios o IPs inventados ya no degrada el bloqueo.
+- **WHOIS**: el dominio se valida (etiquetas, longitud y caracteres) antes de
+  consultarlo, lo que cierra la inyección por CRLF, y se limitan a 4 las
+  consultas simultáneas para no acumular goroutines si el registro tarda.
+
 ## [1.5.0] — 2026-12-01
 
 ### Seguridad
@@ -399,6 +414,7 @@ se conservan.
 - Despliegue documentado en Linux (systemd), **CloudPanel 2** (reverse proxy),
   **Cloudflare Containers** y Docker.
 
+[1.5.1]: https://github.com/xic17/akena-watch/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/xic17/akena-watch/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/xic17/akena-watch/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/xic17/akena-watch/compare/v1.3.3...v1.4.0

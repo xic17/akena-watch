@@ -75,6 +75,7 @@ type loginLimiter struct {
 	porUsuario     map[string]*intentos
 	porIP          map[string]*intentos
 	ultimaLimpieza time.Time
+	tope           int // máximo de claves por mapa
 }
 
 func newLoginLimiter(cfg LoginLimit) *loginLimiter {
@@ -92,6 +93,7 @@ func newLoginLimiter(cfg LoginLimit) *loginLimiter {
 		porUsuario:     map[string]*intentos{},
 		porIP:          map[string]*intentos{},
 		ultimaLimpieza: time.Now(),
+		tope:           maxRegistros,
 	}
 }
 
@@ -136,9 +138,15 @@ func (l *loginLimiter) exito(usuario, ip string) {
 func (l *loginLimiter) anotar(m map[string]*intentos, clave string, ahora time.Time) time.Duration {
 	r := m[clave]
 	if r == nil {
-		// Tope de memoria: si el mapa está lleno, no se registra la clave
-		// nueva. La otra clave del limitador (usuario o IP) sigue contando.
-		if len(m) >= maxRegistros {
+		// Tope de memoria: si el mapa está lleno se desaloja la entrada no
+		// bloqueada más antigua, para que inundar con claves nuevas no impida
+		// seguir registrando fallos.
+		if len(m) >= l.tope {
+			l.hacerSitio(m, ahora)
+		}
+		if len(m) >= l.tope {
+			// Todas las entradas están bloqueadas ahora mismo: no se toca
+			// ningún bloqueo activo y esta clave se queda sin registrar.
 			return 0
 		}
 		r = &intentos{}
@@ -158,6 +166,24 @@ func (l *loginLimiter) anotar(m map[string]*intentos, clave string, ahora time.T
 	}
 	r.bloqueadoHasta = ahora.Add(d)
 	return d
+}
+
+// hacerSitio libera la entrada no bloqueada más antigua cuando el mapa está
+// lleno. Un bloqueo activo nunca se desaloja: es lo que protege la cuenta.
+func (l *loginLimiter) hacerSitio(m map[string]*intentos, ahora time.Time) {
+	claveVieja := ""
+	var vistoViejo time.Time
+	for k, r := range m {
+		if r.bloqueadoHasta.After(ahora) {
+			continue
+		}
+		if claveVieja == "" || r.visto.Before(vistoViejo) {
+			claveVieja, vistoViejo = k, r.visto
+		}
+	}
+	if claveVieja != "" {
+		delete(m, claveVieja)
+	}
 }
 
 func restante(r *intentos, ahora time.Time) time.Duration {

@@ -797,7 +797,8 @@ Resumen de los endpoints principales (JSON; autenticación por cookie de sesión
   recibe el cuerpo de la petición (tokens, claves) ni las credenciales
   embebidas en la URL.
 - **Límite en las herramientas de red**: 30 peticiones por minuto y usuario;
-  los escaneos de puertos, además, 3 por minuto y como mucho 2 a la vez.
+  los escaneos de puertos, además, 3 por minuto y como mucho 2 a la vez. El
+  WHOIS valida el dominio antes de consultarlo y admite 4 consultas a la vez.
 - **Cabeceras de seguridad** en todas las respuestas (páginas, API, estáticos y
   errores): CSP estricta (`default-src 'self'`, `script-src 'self'` sin
   `'unsafe-inline'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`
