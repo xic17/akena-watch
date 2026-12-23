@@ -24,7 +24,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +47,32 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
+      # deploy-pages consulta la API de artifacts justo después de subirlo y a
+      # veces todavía no lo ve (actions/deploy-pages#451). Un respiro y dos
+      # reintentos evitan que el despliegue falle por esa carrera.
+      - name: Esperar a que el artifact sea visible
+        run: sleep 10
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Espera antes del reintento
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+      - name: Deploy (reintento 1)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Espera antes del segundo reintento
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 20
+      - name: Deploy (reintento 2)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+      - name: Fallar si no se pudo desplegar
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure' && steps.deployment3.outcome == 'failure'
+        run: |
+          echo "No se pudo desplegar tras tres intentos" >&2
+          exit 1
